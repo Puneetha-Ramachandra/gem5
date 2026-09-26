@@ -562,6 +562,10 @@ Commit::squashFromTC(ThreadID tid)
     thread[tid]->noSquashFromTC = false;
     assert(!thread[tid]->trapPending);
 
+    // This squash takes the place of a pending squash after request: both
+    // squash everything after the last committed instruction.
+    squashAfterInst[tid] = NULL;
+
     commitStatus[tid] = ROBSquashing;
     cpu->activityThisCycle();
 
