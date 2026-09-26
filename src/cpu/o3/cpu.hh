@@ -61,6 +61,7 @@
 #include "cpu/o3/free_list.hh"
 #include "cpu/o3/ftq.hh"
 #include "cpu/o3/iew.hh"
+#include "cpu/o3/inst_injector.hh"
 #include "cpu/o3/rename.hh"
 #include "cpu/o3/rob.hh"
 #include "cpu/o3/scoreboard.hh"
@@ -96,6 +97,7 @@ class CPU : public BaseCPU
     typedef std::list<DynInstPtr>::iterator ListIt;
 
     friend class ThreadContext;
+    friend class InstInjector;
 
   public:
     enum Status
@@ -612,6 +614,9 @@ class CPU : public BaseCPU
     } cpuStats;
 
   public:
+    /** Inserts instructions supplied from outside the program. */
+    InstInjector injector;
+
     // hardware transactional memory
     void htmSendAbortSignal(ThreadID tid, uint64_t htm_uid,
                             HtmFailureFaultCause cause) override;

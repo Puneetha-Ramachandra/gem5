@@ -195,9 +195,11 @@ class DynInst : public ExecContext, public RefCounted
         IsStrictlyOrdered,
         ReqMade,
         MemOpDone,
+        // Injected by the InstInjector
+        Injected,
         HtmFromTransaction,
-        NoCapableFU,           /// Processor does not have capability to
-                               /// execute the instruction
+        NoCapableFU, /// Processor does not have capability to
+                     /// execute the instruction
         MaxFlags
     };
 
@@ -391,6 +393,18 @@ class DynInst : public ExecContext, public RefCounted
     bool notAnInst() const { return instFlags[NotAnInst]; }
     void setNotAnInst() { instFlags[NotAnInst] = true; }
 
+    /** Whether the instruction was injected rather than fetched. */
+    bool
+    isInjected() const
+    {
+        return instFlags[Injected];
+    }
+
+    void
+    setInjected()
+    {
+        instFlags[Injected] = true;
+    }
 
     ////////////////////////////////////////////
     //
@@ -538,6 +552,11 @@ class DynInst : public ExecContext, public RefCounted
     bool
     mispredicted() const
     {
+        // Injected instructions don't move the PC, see InstInjector.
+        if (isInjected()) {
+            return false;
+        }
+
         std::unique_ptr<PCStateBase> next_pc(pc->clone());
         staticInst->advancePC(*next_pc);
         return *next_pc != *predPC;

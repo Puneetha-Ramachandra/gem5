@@ -61,6 +61,7 @@ if env['CONF']['BUILD_ISA']:
     Source('ftq.cc')
     Source('fu_pool.cc')
     Source('iew.cc')
+    Source('inst_injector.cc')
     Source('inst_queue.cc')
     Source('lsq.cc')
     Source('lsq_unit.cc')
@@ -83,6 +84,7 @@ if env['CONF']['BUILD_ISA']:
     DebugFlag('LSQUnit')
     DebugFlag('MemDepUnit')
     DebugFlag('O3CPU')
+    DebugFlag('O3Inject', 'Instructions injected into an O3 CPU')
     DebugFlag('ROB')
     DebugFlag('Rename')
     DebugFlag('Scoreboard')
@@ -93,6 +95,8 @@ if env['CONF']['BUILD_ISA']:
         'IEW', 'Commit',
         'IQ', 'ROB', 'FreeList', 'LSQ', 'LSQUnit', 'StoreSet', 'MemDepUnit',
         'DynInst', 'O3CPU', 'Activity', 'Scoreboard', 'Writeback' ])
+
+    GTest('inject_queue.test', 'inject_queue.test.cc')
 
     SimObject('BaseO3Checker.py', sim_objects=['BaseO3Checker'])
     Source('checker.cc')

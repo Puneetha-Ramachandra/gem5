@@ -370,6 +370,12 @@ class Fetch
             StaticInstPtr curMacroop, const PCStateBase &this_pc,
             const PCStateBase &next_pc, bool trace);
 
+    /**
+     * Sends instructions from the CPU's InstInjector down the pipeline.
+     * @return Whether fetching from memory has to be skipped this cycle.
+     */
+    bool fetchInjectedInsts(ThreadID tid);
+
     /** Returns the appropriate thread to fetch, given the fetch policy. */
     ThreadID getFetchingThread();
 

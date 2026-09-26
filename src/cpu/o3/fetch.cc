@@ -692,6 +692,7 @@ Fetch::squashFromDecode(const PCStateBase &new_pc, const DynInstPtr squashInst,
     // Tell the CPU to remove any instructions that are in flight between
     // fetch and decode.
     cpu->removeInstsUntil(seq_num, tid);
+    cpu->injector.squash(tid, seq_num);
 }
 
 void
@@ -704,6 +705,7 @@ Fetch::squashFromCommit(const PCStateBase &new_pc, const InstSeqNum seq_num,
 
     // Tell the CPU to remove any instructions that are not in the ROB.
     cpu->removeInstsNotInROB(tid);
+    cpu->injector.squash(tid, seq_num);
 }
 
 void
@@ -1054,6 +1056,51 @@ Fetch::buildInst(ThreadID tid, StaticInstPtr staticInst,
     return instruction;
 }
 
+bool
+Fetch::fetchInjectedInsts(ThreadID tid)
+{
+    InstInjector &injector = cpu->injector;
+    const bool exclusive = injector.isExclusive(tid);
+
+    // Only inject between macro-ops. An exclusive thread never fetches
+    // anything else.
+    if (!injector.hasPending(tid) ||
+        (!exclusive && (macroop[tid] || isRomMicroPC(pc[tid]->microPC())))) {
+        if (exclusive) {
+            fetchStats.status[Idle]++;
+        }
+        return exclusive;
+    }
+
+    // The injected instructions don't move the PC: the next instruction
+    // fetched from memory is the one at the current PC. An exclusive
+    // thread has no such instruction, so each one gets its own PC.
+    std::unique_ptr<PCStateBase> this_pc(pc[tid]->clone());
+    while (numInst < fetchWidth && fetchQueue[tid].size() < fetchQueueSize &&
+           injector.hasPending(tid)) {
+        const InstInjector::Entry &entry = injector.next(tid);
+        if (exclusive) {
+            this_pc->set(entry.pc);
+        }
+
+        DynInstPtr inst = buildInst(tid, entry.staticInst, nullptr, *this_pc,
+                                    *this_pc, true);
+        inst->setInjected();
+        inst->fetchTick = curTick();
+        injector.fetched(inst);
+
+        ppFetch->notify(inst);
+        numInst++;
+    }
+
+    fetchStats.status[Running]++;
+    if (numInst > 0) {
+        wroteToTimeBuffer = true;
+    }
+
+    return true;
+}
+
 void
 Fetch::fetch(bool &status_change)
 {
@@ -1072,6 +1119,11 @@ Fetch::fetch(bool &status_change)
             profileStall(0);
         }
 
+        return;
+    }
+
+    // Injected instructions go ahead of anything fetched from memory.
+    if (fetchInjectedInsts(tid)) {
         return;
     }
 

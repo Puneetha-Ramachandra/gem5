@@ -982,7 +982,10 @@ Commit::commitInsts()
                   head_inst->seqNum,
                   enums::OpClassStrings[head_inst->opClass()]);
         } else {
-            set(pc[tid], head_inst->pcState());
+            // Injected instructions don't move the PC, see InstInjector.
+            if (!head_inst->isInjected()) {
+                set(pc[tid], head_inst->pcState());
+            }
 
             // Try to commit the head instruction.
             bool commit_success = commitHead(head_inst, num_committed);
@@ -992,6 +995,9 @@ Commit::commitInsts()
                 cpu->commitStats[tid]
                     ->committedInstType[head_inst->opClass()]++;
                 stats.committedInstType[tid][head_inst->opClass()]++;
+                if (head_inst->isInjected()) {
+                    cpu->injector.committed(head_inst);
+                }
                 ppCommit->notify(head_inst);
 
                 // hardware transactional memory
@@ -1039,7 +1045,9 @@ Commit::commitInsts()
 
                 cpu->traceFunctions(pc[tid]->instAddr());
 
-                head_inst->staticInst->advancePC(*pc[tid]);
+                if (!head_inst->isInjected()) {
+                    head_inst->staticInst->advancePC(*pc[tid]);
+                }
 
                 // Keep track of the last sequence number commited
                 lastCommitedSeqNum[tid] = head_inst->seqNum;
@@ -1066,7 +1074,9 @@ Commit::commitInsts()
                                       head_inst->isLastMicroop() ||
                                       !head_inst->isDelayedCommit();
 
-                if (onInstBoundary) {
+                // The PC didn't change, the PC events at it were already
+                // serviced.
+                if (onInstBoundary && !head_inst->isInjected()) {
                     int count = 0;
                     Addr oldpc;
                     // Make sure we're not currently updating state while
