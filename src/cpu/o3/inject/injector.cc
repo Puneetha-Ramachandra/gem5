@@ -68,8 +68,18 @@ Injector::Injector(const Params &params)
     : ProbeListenerObject(params),
       cpu(params.cpu),
       exitWhenDone(params.exit_when_done),
-      doneEvent([this] { checkDone(); }, name() + ".doneEvent")
-{}
+      doneEvent([this] { checkDone(); }, name() + ".doneEvent"),
+      squashInterval(params.squash_interval),
+      rng(params.seed),
+      squashEvent([this] { randomSquash(); }, name() + ".squashEvent"),
+      stats(this)
+{
+    fatal_if(params.check && !params.exclusive,
+             "%s: check needs exclusive to be set.", name());
+    if (params.check) {
+        checker = std::make_unique<ReferenceChecker>(cpu, name());
+    }
+}
 
 void
 Injector::init()
@@ -104,7 +114,48 @@ Injector::intRegs(ThreadID tid) const
 void
 Injector::inject(ThreadID tid, StaticInst *inst)
 {
-    cpu->injector.inject(tid, StaticInstPtr(inst));
+    StaticInstPtr ptr(inst);
+    if (checker) {
+        checker->injected(tid, inst);
+    }
+    cpu->injector.inject(tid, ptr);
+    if (squashInterval && !squashEvent.scheduled()) {
+        scheduleSquash();
+    }
+}
+
+void
+Injector::scheduleSquash()
+{
+    std::uniform_int_distribution<uint64_t> dist(1,
+                                                 2 * uint64_t(squashInterval));
+    schedule(squashEvent, cpu->clockEdge(Cycles(dist(rng))));
+}
+
+void
+Injector::randomSquash()
+{
+    bool outstanding = false;
+    for (ThreadID tid = 0; tid < cpu->numThreads; tid++) {
+        if (!cpu->injector.numOutstanding(tid)) {
+            continue;
+        }
+        outstanding = true;
+
+        // Leave threads alone while they handle a trap or a squash is
+        // already on its way.
+        const ThreadState *thread = cpu->thread[tid];
+        if (thread->trapPending || thread->noSquashFromTC) {
+            continue;
+        }
+        cpu->squashFromTC(tid);
+        stats.randomSquashes++;
+    }
+
+    // Stop once there's nothing left to squash.
+    if (outstanding) {
+        scheduleSquash();
+    }
 }
 
 void
@@ -215,10 +266,32 @@ Injector::readMem(Addr vaddr, unsigned size, ThreadID tid) const
     return synthetic::readLE(data, size);
 }
 
+size_t
+Injector::checkMemory(ThreadID tid)
+{
+    checkThread(tid);
+    fatal_if(!checker, "%s: checkMemory() needs check=True.", name());
+    fatal_if(!cpu->injector.done(),
+             "%s: checkMemory() has to wait until the injected instructions "
+             "are done.",
+             name());
+    return checker->checkMemory(tid);
+}
+
 void
 Injector::committed(const DynInstPtr &inst)
 {
-    if (inst->isInjected() && exitWhenDone && !doneEvent.scheduled()) {
+    if (!inst->isInjected()) {
+        return;
+    }
+
+    if (checker && !checker->committed(inst)) {
+        failures++;
+        exitSimulationLoopClassic("injection check failed");
+        return;
+    }
+
+    if (exitWhenDone && !doneEvent.scheduled()) {
         schedule(doneEvent, curTick());
     }
 }
@@ -241,6 +314,12 @@ Injector::checkDone()
 
     exitSimulationLoopClassic("injected instructions done");
 }
+
+Injector::InjectorStats::InjectorStats(statistics::Group *parent)
+    : statistics::Group(parent),
+      ADD_STAT(randomSquashes, statistics::units::Count::get(),
+               "Number of times the pipeline was squashed at random")
+{}
 
 } // namespace o3
 } // namespace gem5

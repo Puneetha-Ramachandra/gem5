@@ -29,10 +29,14 @@
 #ifndef __CPU_O3_INJECT_INJECTOR_HH__
 #define __CPU_O3_INJECT_INJECTOR_HH__
 
+#include <memory>
+#include <random>
 #include <string>
 
+#include "base/statistics.hh"
 #include "base/types.hh"
 #include "cpu/o3/dyn_inst_ptr.hh"
+#include "cpu/o3/inject/reference_checker.hh"
 #include "cpu/reg_class.hh"
 #include "params/O3Injector.hh"
 #include "sim/eventq.hh"
@@ -90,6 +94,16 @@ class Injector : public ProbeListenerObject
     /** The size byte little endian value at vaddr, read functionally. */
     RegVal readMem(Addr vaddr, unsigned size, ThreadID tid) const;
 
+    /** @{ */
+    /** Only with the reference checker, see O3Injector.py. */
+    size_t checkMemory(ThreadID tid);
+    uint64_t
+    checkFailures() const
+    {
+        return failures;
+    }
+    /** @} */
+
   private:
     CPU *cpu;
     const bool exitWhenDone;
@@ -106,6 +120,26 @@ class Injector : public ProbeListenerObject
 
     EventFunctionWrapper doneEvent;
     void checkDone();
+
+    /** Checks the instructions if the check parameter is set. */
+    std::unique_ptr<ReferenceChecker> checker;
+    uint64_t failures = 0;
+
+    /** @{ */
+    /** Squash the whole pipeline at random times, see O3Injector.py. */
+    const Cycles squashInterval;
+    std::mt19937_64 rng;
+    EventFunctionWrapper squashEvent;
+    void scheduleSquash();
+    void randomSquash();
+    /** @} */
+
+    struct InjectorStats : public statistics::Group
+    {
+        InjectorStats(statistics::Group *parent);
+
+        statistics::Scalar randomSquashes;
+    } stats;
 };
 
 } // namespace o3

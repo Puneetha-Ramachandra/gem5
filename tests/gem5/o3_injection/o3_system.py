@@ -72,14 +72,18 @@ def _cache(**params):
 def build(
     isa,
     exclusive=True,
+    check=False,
+    injector_params=None,
     cpu_params=None,
+    dcache_params=None,
     binary=None,
     output=None,
 ):
     """Build the system and return it. The O3Injector is system.injector.
 
-    cpu_params are extra parameters for the O3 CPU, e.g., queue sizes.
-    output is where the program's stdout goes.
+    injector_params, cpu_params and dcache_params override parameters of
+    the O3Injector, the O3 CPU and its data cache. output is where the
+    program's stdout goes.
     """
     system = System()
     system.clk_domain = SrcClockDomain(
@@ -91,7 +95,7 @@ def build(
     system.cpu = getattr(m5.objects, _cpu_classes[isa])(**(cpu_params or {}))
     system.cpu.createInterruptController()
     system.cpu.icache = _cache()
-    system.cpu.dcache = _cache()
+    system.cpu.dcache = _cache(**(dcache_params or {}))
 
     system.membus = SystemXBar()
     system.cpu.icache.cpu_side = system.cpu.icache_port
@@ -116,5 +120,10 @@ def build(
     system.cpu.workload = process
     system.cpu.createThreads()
 
-    system.injector = O3Injector(cpu=system.cpu, exclusive=exclusive)
+    system.injector = O3Injector(
+        cpu=system.cpu,
+        exclusive=exclusive,
+        check=check,
+        **(injector_params or {}),
+    )
     return system

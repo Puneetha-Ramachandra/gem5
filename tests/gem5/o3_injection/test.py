@@ -47,3 +47,32 @@ for isa in ("riscv", "x86", "arm"):
         valid_isas=(constants.all_compiled_tag,),
         length=constants.quick_tag,
     )
+
+    # Fuzz the backend with a few programs on each CPU configuration. Each
+    # run takes seconds; the weekly runs cover many more programs.
+    for profile in ("default", "small", "split_iq", "ports"):
+        gem5_verify_config(
+            name=f"o3_injection_fuzz_{isa}_{profile}",
+            verifiers=(),
+            config=joinpath(getcwd(), "fuzz.py"),
+            config_args=["--isa", isa, "--profile", profile, "--seed", "0"],
+            valid_isas=(constants.all_compiled_tag,),
+            length=constants.quick_tag,
+        )
+        gem5_verify_config(
+            name=f"o3_injection_fuzz_{isa}_{profile}_long",
+            verifiers=(),
+            config=joinpath(getcwd(), "fuzz.py"),
+            config_args=[
+                "--isa",
+                isa,
+                "--profile",
+                profile,
+                "--seed",
+                "1",
+                "--programs",
+                "500",
+            ],
+            valid_isas=(constants.all_compiled_tag,),
+            length=constants.long_tag,
+        )

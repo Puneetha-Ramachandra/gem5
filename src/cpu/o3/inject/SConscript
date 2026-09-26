@@ -29,4 +29,5 @@ Import('*')
 if env['CONF']['BUILD_ISA']:
     SimObject('O3Injector.py', sim_objects=['O3Injector'])
     Source('injector.cc')
+    Source('reference_checker.cc')
     Source('synthetic_inst.cc')

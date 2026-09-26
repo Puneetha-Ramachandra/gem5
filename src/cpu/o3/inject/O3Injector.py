@@ -56,6 +56,21 @@ class O3Injector(ProbeListenerObject):
         "Make the CPU's threads execute only injected instructions and "
         "never fetch from memory",
     )
+    check = Param.Bool(
+        False,
+        "Check every injected instruction that commits against a reference "
+        "model, and exit the simulation loop with 'injection check failed' "
+        "at the first difference. Needs exclusive=True",
+    )
+    squash_interval = Param.Cycles(
+        0,
+        "If not 0, squash every instruction in the pipeline at random "
+        "times, on average every squash_interval cycles, while injected "
+        "instructions haven't committed. The injected instructions are "
+        "fetched again, so this exercises squash recovery without changing "
+        "what the program computes",
+    )
+    seed = Param.UInt64(0, "Seed of the random squashes")
     exit_when_done = Param.Bool(
         True,
         "Exit the simulation loop once every injected instruction has "
@@ -143,4 +158,17 @@ class O3Injector(ProbeListenerObject):
     def readMem(self, vaddr, size=8, tid=0):
         """The little endian value of size bytes at vaddr, read
         functionally."""
+        pass
+
+    @cxxMethod
+    def checkMemory(self, tid=0):
+        """With check=True, once the injected instructions are done,
+        compare the memory their stores wrote with the reference model.
+        Returns the number of bytes that differ."""
+        pass
+
+    @cxxMethod
+    def checkFailures(self):
+        """With check=True, the number of injected instructions that did
+        something else than the reference model."""
         pass
