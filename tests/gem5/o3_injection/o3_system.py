@@ -54,6 +54,9 @@ REGS = tuple(range(1, 16))
 # Where the tests map memory for injected loads and stores.
 SCRATCH_BASE = 0x40000000
 
+# The CPU runs at 1GHz, and a tick is a picosecond.
+CYCLE_TICKS = 1000
+
 
 def _cache(**params):
     defaults = dict(

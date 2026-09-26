@@ -48,8 +48,36 @@ for isa in ("riscv", "x86", "arm"):
         length=constants.quick_tag,
     )
 
+    gem5_verify_config(
+        name=f"o3_injection_timing_{isa}",
+        verifiers=(),
+        config=joinpath(getcwd(), "timing.py"),
+        config_args=["--isa", isa],
+        valid_isas=(constants.all_compiled_tag,),
+        length=constants.quick_tag,
+    )
+
     # Fuzz the backend with a few programs on each CPU configuration. Each
-    # run takes seconds; the weekly runs cover many more programs.
+    # run takes seconds; the weekly runs cover many more programs. Random
+    # squashes restart instructions that are stuck, so a run without them
+    # checks that nothing gets stuck.
+    gem5_verify_config(
+        name=f"o3_injection_fuzz_{isa}_no_squashes",
+        verifiers=(),
+        config=joinpath(getcwd(), "fuzz.py"),
+        config_args=[
+            "--isa",
+            isa,
+            "--profile",
+            "small",
+            "--seed",
+            "0",
+            "--squash-interval",
+            "0",
+        ],
+        valid_isas=(constants.all_compiled_tag,),
+        length=constants.quick_tag,
+    )
     for profile in ("default", "small", "split_iq", "ports"):
         gem5_verify_config(
             name=f"o3_injection_fuzz_{isa}_{profile}",
